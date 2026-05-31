@@ -1,0 +1,27 @@
+version: "3.8"
+
+services:
+  gleam-backend:
+    build: ./gleam-backend
+    ports:
+      - "8080:8080"
+      - "4369:4369"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - jaeger
+
+  solidjs-frontend:
+    build: ./solidjs-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - gleam-backend
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true

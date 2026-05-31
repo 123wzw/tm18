@@ -1,0 +1,92 @@
+name: "iot_device_management"
+version: "1.0"
+
+actors:
+  device_supervisor:
+    type: "supervisor"
+    strategy: "one_for_one"
+    max_restarts: 3
+    max_seconds: 5
+    children:
+      - device_actor_1
+      - device_actor_2
+      - device_actor_3
+
+  device_actor_1:
+    type: "device"
+    device_id: "sensor_001"
+    device_type: "temperature"
+    location: "floor_1/room_101"
+    next: aggregation
+
+  device_actor_2:
+    type: "device"
+    device_id: "sensor_002"
+    device_type: "humidity"
+    location: "floor_1/room_101"
+    next: aggregation
+
+  device_actor_3:
+    type: "device"
+    device_id: "sensor_003"
+    device_type: "pressure"
+    location: "floor_1/room_102"
+    next: aggregation
+
+  aggregation_actor_shard_0:
+    type: "aggregator"
+    window_size: 10
+    aggregation_type: "average"
+    next: alert_actor
+    shard_group: "aggregation"
+
+  aggregation_actor_shard_1:
+    type: "aggregator"
+    window_size: 10
+    aggregation_type: "average"
+    next: alert_actor
+    shard_group: "aggregation"
+
+  aggregation_actor_shard_2:
+    type: "aggregator"
+    window_size: 10
+    aggregation_type: "average"
+    next: alert_actor
+    shard_group: "aggregation"
+
+  alert_actor:
+    type: "alerter"
+    thresholds:
+      temperature:
+        min: 18.0
+        max: 28.0
+      humidity:
+        min: 30.0
+        max: 70.0
+    notification_channel: "webhook"
+    webhook_url: "http://localhost:8080/api/alerts"
+
+supervision_tree:
+  root: "main_supervisor"
+  nodes:
+    main_supervisor:
+      type: "supervisor"
+      strategy: "one_for_one"
+      children:
+        - "monitor_supervisor"
+        - "device_supervisor"
+        - "otel_tracer_supervisor"
+
+    monitor_supervisor:
+      type: "supervisor"
+      strategy: "one_for_one"
+      children:
+        - "beam_monitor"
+        - "websocket_server"
+
+    otel_tracer_supervisor:
+      type: "supervisor"
+      strategy: "one_for_one"
+      children:
+        - "tracer_worker"
+        - "span_processor"
